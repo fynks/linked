@@ -1,0 +1,205 @@
+package com.fynks.linked.ui
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.fynks.linked.core.HtmlExporter
+import com.fynks.linked.core.LinkCanonicalizer
+import com.fynks.linked.core.LinkDraft
+import com.fynks.linked.core.SaveResult
+import com.fynks.linked.core.SavedLink
+import com.fynks.linked.data.LinkStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+enum class LinkedScreen {
+    LINKS,
+    TOOLS
+}
+
+data class LinkedUiState(
+    val links: List<SavedLink> = emptyList(),
+    val screen: LinkedScreen = LinkedScreen.LINKS,
+    val searchVisible: Boolean = false,
+    val query: String = "",
+    val addDialogVisible: Boolean = false,
+    val deleteDialogVisible: Boolean = false,
+    val exportInProgress: Boolean = false
+) {
+    val visibleLinks: List<SavedLink>
+        get() {
+            val needle = query.trim()
+            if (needle.isEmpty()) return links
+            return links.filter {
+                it.title.contains(needle, ignoreCase = true) ||
+                    it.url.contains(needle, ignoreCase = true)
+            }
+        }
+}
+
+/** Owns all link state and serializes writes so rapid shares cannot race each other. */
+class LinkedViewModel(application: Application) : AndroidViewModel(application) {
+    private val store = LinkStore(application)
+    private val mutex = Mutex()
+
+    private val _uiState = MutableStateFlow(LinkedUiState())
+    val uiState: StateFlow<LinkedUiState> = _uiState.asStateFlow()
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            mutex.withLock { reloadLocked() }
+        }
+    }
+
+    /** Called only for a new share intent, not on every activity recreation. */
+    fun onIntent(intent: Intent) {
+        val action = intent.action
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_VIEW) return
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: intent.dataString
+        if (text == null) {
+            showMessage("Share a valid http or https link")
+            return
+        }
+        val title = intent.getCharSequenceExtra(Intent.EXTRA_TITLE)?.toString()
+        saveDraft(LinkCanonicalizer.fromShared(text, title), fromShare = true)
+    }
+
+    fun addLink(url: String, title: String) {
+        saveDraft(LinkCanonicalizer.fromShared(url, title))
+    }
+
+    private fun saveDraft(draft: LinkDraft?, fromShare: Boolean = false) {
+        viewModelScope.launch {
+            mutex.withLock {
+                val result = withContext(Dispatchers.IO) {
+                    if (draft == null) SaveResult.INVALID else store.add(draft)
+                }
+                val links = withContext(Dispatchers.IO) { store.all() }
+                _uiState.update { current ->
+                    current.copy(
+                        links = links,
+                        screen = LinkedScreen.LINKS,
+                        searchVisible = if (fromShare) false else current.searchVisible,
+                        query = if (fromShare) "" else current.query,
+                        addDialogVisible = false
+                    )
+                }
+                _messages.emit(
+                    when (result) {
+                        SaveResult.SAVED -> "Link saved"
+                        SaveResult.DUPLICATE -> "Already saved"
+                        SaveResult.INVALID -> "Enter a valid http or https link"
+                        SaveResult.ERROR -> "Could not save link"
+                    }
+                )
+            }
+        }
+    }
+
+    fun removeLink(id: String) {
+        viewModelScope.launch {
+            mutex.withLock {
+                val removed = withContext(Dispatchers.IO) { store.remove(id) }
+                val links = withContext(Dispatchers.IO) { store.all() }
+                _uiState.update { it.copy(links = links) }
+                _messages.emit(if (removed) "Link removed" else "Could not remove link")
+            }
+        }
+    }
+
+    fun deleteAll() {
+        viewModelScope.launch {
+            mutex.withLock {
+                val cleared = withContext(Dispatchers.IO) { store.clear() }
+                val links = withContext(Dispatchers.IO) { store.all() }
+                _uiState.update {
+                    it.copy(
+                        links = links,
+                        deleteDialogVisible = false,
+                        query = "",
+                        searchVisible = false
+                    )
+                }
+                _messages.emit(if (cleared) "All links deleted" else "Could not delete links")
+            }
+        }
+    }
+
+    fun exportTo(uri: Uri) {
+        if (_uiState.value.exportInProgress) return
+        _uiState.update { it.copy(exportInProgress = true) }
+        viewModelScope.launch {
+            mutex.withLock {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val html = HtmlExporter.export(store.all())
+                        val output = getApplication<Application>().contentResolver
+                            .openOutputStream(uri, "w")
+                            ?: error("No output stream")
+                        output.use { it.write(html.toByteArray(Charsets.UTF_8)) }
+                    }
+                    _messages.emit("HTML exported")
+                } catch (_: Exception) {
+                    _messages.emit("Could not export links")
+                } finally {
+                    _uiState.update { it.copy(exportInProgress = false) }
+                }
+            }
+        }
+    }
+
+    fun showMessage(message: String) {
+        viewModelScope.launch { _messages.emit(message) }
+    }
+
+    fun setScreen(screen: LinkedScreen) {
+        _uiState.update {
+            it.copy(
+                screen = screen,
+                searchVisible = false,
+                query = ""
+            )
+        }
+    }
+
+    fun setSearchVisible(visible: Boolean) {
+        _uiState.update {
+            it.copy(
+                searchVisible = visible,
+                query = if (visible) it.query else ""
+            )
+        }
+    }
+
+    fun setQuery(query: String) {
+        _uiState.update { it.copy(query = query) }
+    }
+
+    fun setAddDialogVisible(visible: Boolean) {
+        _uiState.update { it.copy(addDialogVisible = visible) }
+    }
+
+    fun setDeleteDialogVisible(visible: Boolean) {
+        _uiState.update { it.copy(deleteDialogVisible = visible) }
+    }
+
+    private suspend fun reloadLocked() {
+        val links = withContext(Dispatchers.IO) { store.all() }
+        _uiState.update { it.copy(links = links) }
+    }
+}

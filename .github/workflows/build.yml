@@ -1,0 +1,214 @@
+name: Android
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Version to publish, for example v1.0.0. Leave empty for a build only."
+        required: false
+        type: string
+        default: ""
+      prerelease:
+        description: "Mark the GitHub Release as a prerelease"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: Build, test, lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      ephemeral_signing: ${{ steps.signing.outputs.ephemeral }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
+
+      - name: Prepare release signing
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '' }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${STORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/linked-release.keystore"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_PATH"
+            {
+              echo "LINKED_KEYSTORE_FILE=$KEYSTORE_PATH"
+              echo "LINKED_KEYSTORE_PASSWORD=$STORE_PASSWORD"
+              echo "LINKED_KEY_ALIAS=$KEY_ALIAS"
+              echo "LINKED_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "ephemeral=false" >> "$GITHUB_OUTPUT"
+            echo "Using release keystore from secrets."
+          else
+            if [ "$IS_RELEASE" = "true" ]; then
+              echo "::error::Releases require stable ANDROID_* signing secrets; refusing ephemeral signing."
+              exit 1
+            fi
+            KEYSTORE_PATH="$RUNNER_TEMP/linked-ci.keystore"
+            keytool -genkeypair -v -keystore "$KEYSTORE_PATH" -alias linkedci \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass android-ci -keypass android-ci \
+              -dname "CN=linked CI, O=linked, C=PK" >/dev/null 2>&1
+            {
+              echo "LINKED_KEYSTORE_FILE=$KEYSTORE_PATH"
+              echo "LINKED_KEYSTORE_PASSWORD=android-ci"
+              echo "LINKED_KEY_ALIAS=linkedci"
+              echo "LINKED_KEY_PASSWORD=android-ci"
+            } >> "$GITHUB_ENV"
+            echo "ephemeral=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::No ANDROID_* signing secrets configured; using an ephemeral CI key for this run."
+          fi
+
+      - name: Build release artifacts
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+        run: |
+          set +e
+          TAG_NAME="${RELEASE_TAG_INPUT:-}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then TAG_NAME="$GITHUB_REF_NAME"; fi
+          VERSION_ARGS=""
+          if [[ "$TAG_NAME" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            VERSION_ARGS="-PappVersionName=${TAG_NAME#v} -PappVersionCode=$((10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]} + 1))"
+          fi
+          ./gradlew --no-daemon --parallel --build-cache $VERSION_ARGS \
+            --console=plain \
+            :app:testDebugUnitTest \
+            :app:lintRelease \
+            :app:assembleRelease \
+            :app:bundleRelease \
+            --stacktrace > /tmp/linked-gradle-build.log 2>&1
+          status=$?
+          tail -n 140 /tmp/linked-gradle-build.log
+          mkdir -p app/build/reports
+          cp /tmp/linked-gradle-build.log app/build/reports/gradle-build.log || true
+          if [ "$status" -ne 0 ]; then
+            grep -E "^e: |: Error:" /tmp/linked-gradle-build.log | head -n 20 || true
+            awk '/What went wrong/{show=1} show{print; if(++n>16) exit}' /tmp/linked-gradle-build.log || true
+            exit "$status"
+          fi
+
+      - name: Verify APK alignment and signature
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | head -n 8
+
+      - name: Collect artifacts and checksums
+        env:
+          SIGNING_EPHEMERAL: ${{ steps.signing.outputs.ephemeral }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/apk/release/*.apk dist/
+          cp app/build/outputs/bundle/release/*.aab dist/
+          (cd dist && sha256sum *.apk *.aab > checksums.txt)
+          {
+            echo "## linked build"
+            echo
+            ls -lh dist
+            echo
+            cat dist/checksums.txt
+            if [ "$SIGNING_EPHEMERAL" = "true" ]; then
+              echo
+              echo "> Signed with an ephemeral CI key. Installable for testing. Configure stable signing secrets for releases."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: linked-apk
+          path: |
+            dist/*.apk
+            dist/checksums.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: linked-aab
+          path: dist/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload check reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linked-checks-${{ github.run_id }}
+          path: |
+            app/build/reports/**
+            app/build/test-results/**
+          retention-days: 7
+
+  release:
+    name: GitHub Release
+    needs: build
+    if: (startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '') && needs.build.outputs.ephemeral_signing != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linked-apk
+          path: dist
+      - name: Download bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linked-aab
+          path: dist
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ inputs.prerelease || false }}
+          files: |
+            dist/*.apk
+            dist/*.aab
+            dist/checksums.txt
+          generate_release_notes: true
+          fail_on_unmatched_files: true
