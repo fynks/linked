@@ -4,7 +4,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Produces an HTML file with escaped link metadata and optional preview images. */
+/** Produces a self-contained HTML file with no scripts or external resources. */
 object HtmlExporter {
     fun fileName(now: Long = System.currentTimeMillis()): String {
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
@@ -25,24 +25,13 @@ object HtmlExporter {
             append("h1{font-size:28px;margin:0 0 8px} .meta{color:#686861;margin:0 0 28px}\n")
             append("ul{list-style:none;padding:0;margin:0} li{border:1px solid #e2e2db;border-radius:12px;padding:16px;margin:0 0 12px;background:#fff}\n")
             append("a{color:#1d1d1b;font-weight:600;text-decoration:none;overflow-wrap:anywhere} .url{display:block;color:#686861;font-size:14px;margin-top:6px;overflow-wrap:anywhere}\n")
-            append("img.preview{width:96px;height:96px;object-fit:cover;border-radius:10px;margin-bottom:12px} .site{display:block;color:#686861;font-size:12px;margin-bottom:6px} .description{margin:8px 0 0;color:#686861;font-size:14px}\n")
             append("</style>\n</head>\n<body>\n")
             append("<h1>linked</h1>\n")
             append("<p class=\"meta\">").append(count).append(" | ").append(escape(date)).append("</p>\n")
             append("<ul>\n")
             links.forEach { link ->
-                append("<li>")
-                link.imageUrl?.let { imageUrl ->
-                    append("<img class=\"preview\" src=\"").append(escape(imageUrl)).append("\" alt=\"\">")
-                }
-                if (link.siteName.isNotBlank()) {
-                    append("<span class=\"site\">").append(escape(link.siteName)).append("</span>")
-                }
-                append("<a href=\"").append(escape(link.url)).append("\">")
+                append("<li><a href=\"").append(escape(link.url)).append("\">")
                 append(escape(link.title)).append("</a>")
-                if (link.description.isNotBlank()) {
-                    append("<p class=\"description\">").append(escape(link.description)).append("</p>")
-                }
                 append("<span class=\"url\">").append(escape(link.url)).append("</span></li>\n")
             }
             append("</ul>\n</body>\n</html>\n")

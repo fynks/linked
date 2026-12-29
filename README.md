@@ -10,11 +10,11 @@ A small Android link saver for one person. Share an HTTP or HTTPS link to linked
 - Add a link manually with an optional title.
 - Open a saved link in the system browser.
 - Fetch Open Graph titles, descriptions, site names, and preview images in the background.
-- Export every link and its saved metadata as an HTML file through Android's file picker.
+- Export every link as a self-contained HTML file through Android's file picker.
 - Delete all links after a confirmation.
 - Light and dark themes, edge-to-edge layout, and Android 15 support.
 
-Links stay in app-private storage. linked has no account, analytics, or backup transfer. It fetches public page metadata and preview images over HTTPS for saved links.
+Links stay in app-private storage. linked has no account, analytics, or backup transfer. It fetches public page metadata and preview images for links you choose to save, over HTTP or HTTPS.
 
 ## Build
 

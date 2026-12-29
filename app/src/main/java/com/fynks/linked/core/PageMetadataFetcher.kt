@@ -13,18 +13,18 @@ class PageMetadataFetcher(
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .writeTimeout(5, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 ) {
     fun fetch(url: String): LinkMetadata? {
-        if (!url.startsWith("https://", ignoreCase = true)) return null
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", "linked/1.0 (Android)")
-            .header("Accept", "text/html,application/xhtml+xml")
-            .build()
-
         return try {
+            val normalizedUrl = LinkCanonicalizer.normalize(url) ?: return null
+            val request = Request.Builder()
+                .url(normalizedUrl)
+                .header("User-Agent", "linked/1.0 (Android)")
+                .header("Accept", "text/html,application/xhtml+xml")
+                .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
                 val contentType = response.header("Content-Type").orEmpty()

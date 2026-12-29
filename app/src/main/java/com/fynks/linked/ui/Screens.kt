@@ -288,7 +288,7 @@ private fun LinkCard(link: SavedLink, onOpen: () -> Unit) {
                 }
                 Text(
                     text = link.title,
-                    modifier = Modifier.padding(top = 6.dp),
+                    modifier = Modifier.padding(top = LinkedDesign.space4),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -296,7 +296,7 @@ private fun LinkCard(link: SavedLink, onOpen: () -> Unit) {
                 if (link.description.isNotBlank()) {
                     Text(
                         text = link.description,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = LinkedDesign.space4),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         maxLines = 2,
@@ -328,7 +328,7 @@ private fun LinkCard(link: SavedLink, onOpen: () -> Unit) {
                     contentDescription = null,
                     modifier = Modifier
                         .padding(start = LinkedDesign.space12)
-                        .size(96.dp)
+                        .size(LinkedDesign.previewSize)
                         .clip(LinkedDesign.controlShape)
                         .background(colors.surfaceVariant),
                     contentScale = ContentScale.Crop,

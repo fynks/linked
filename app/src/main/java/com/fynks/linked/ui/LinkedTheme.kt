@@ -30,6 +30,7 @@ object LinkedDesign {
     val space24: Dp = 24.dp
     val screenPadding: Dp = 20.dp
     val cardPadding: Dp = 16.dp
+    val previewSize: Dp = 96.dp
     val cardShape = RoundedCornerShape(12.dp)
     val controlShape = RoundedCornerShape(10.dp)
 }

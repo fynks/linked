@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Metadata and preview images are fetched over HTTPS for saved links. -->
+    <!-- Metadata and preview images are fetched for links the user chooses to save. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Links are opened by the system browser. -->
@@ -19,6 +19,7 @@
         </intent>
     </queries>
 
+    <!-- Required for metadata from user-selected HTTP links. -->
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -28,7 +29,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Linked.Splash"
-        android:usesCleartextTraffic="false"
+        android:usesCleartextTraffic="true"
         tools:targetApi="33">
 
         <activity

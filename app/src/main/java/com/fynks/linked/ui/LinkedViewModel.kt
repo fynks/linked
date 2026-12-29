@@ -69,14 +69,7 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         viewModelScope.launch {
-            val links = mutex.withLock {
-                reloadLocked()
-                _uiState.value.links
-            }
-            // Links saved by older versions also get metadata on the next launch.
-            links.filter { it.metadataFetchedAt == 0L }.forEach { link ->
-                viewModelScope.launch { fetchMetadata(link) }
-            }
+            mutex.withLock { reloadLocked() }
         }
     }
 

@@ -12,7 +12,7 @@ object PageMetadataParser {
         val description = meta(document, "og:description", "twitter:description", "description")
         val imageUrl = sequenceOf("og:image:secure_url", "og:image", "twitter:image")
             .mapNotNull { key -> meta(document, key) }
-            .mapNotNull { value -> resolveHttpsUrl(baseUrl, value) }
+            .mapNotNull { value -> resolveHttpUrl(baseUrl, value) }
             .firstOrNull()
         val siteName = meta(document, "og:site_name")
 
@@ -25,23 +25,25 @@ object PageMetadataParser {
     }
 
     private fun meta(document: org.jsoup.nodes.Document, vararg keys: String): String? {
-        val wanted = keys.toSet()
-        document.select("meta[property], meta[name]").forEach { element ->
-            val key = element.attr("property").ifBlank { element.attr("name") }.lowercase()
-            if (key in wanted) {
-                val content = element.attr("content").trim()
-                if (content.isNotEmpty()) return content
-            }
+        val elements = document.select("meta[property], meta[name]")
+        keys.forEach { wanted ->
+            elements.firstOrNull { element ->
+                val key = element.attr("property").ifBlank { element.attr("name") }
+                key.equals(wanted, ignoreCase = true) && element.attr("content").isNotBlank()
+            }?.let { return it.attr("content").trim() }
         }
         return null
     }
 
-    private fun resolveHttpsUrl(baseUrl: String, value: String): String? {
+    private fun resolveHttpUrl(baseUrl: String, value: String): String? {
         if (value.isBlank() || value.startsWith("data:", ignoreCase = true)) return null
         return try {
             val resolved = URI(baseUrl).resolve(value.trim()).toString()
             LinkCanonicalizer.normalize(resolved)
-                ?.takeIf { it.startsWith("https://", ignoreCase = true) }
+                ?.takeIf {
+                    it.startsWith("http://", ignoreCase = true) ||
+                        it.startsWith("https://", ignoreCase = true)
+                }
         } catch (_: Exception) {
             null
         }

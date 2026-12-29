@@ -37,12 +37,31 @@ class PageMetadataParserTest {
     }
 
     @Test
-    fun ignoresUnsafeOrNonHttpsImages() {
+    fun prefersOpenGraphOverTwitterEvenWhenDocumentOrderIsReversed() {
+        val html = "<meta name=\"twitter:title\" content=\"Twitter title\">" +
+            "<meta property=\"og:title\" content=\"Open Graph title\">"
+
+        val metadata = PageMetadataParser.parse(html, "https://example.com/page")
+
+        assertEquals("Open Graph title", metadata.title)
+    }
+
+    @Test
+    fun ignoresUnsafeImages() {
         val html = "<meta property=\"og:image\" content=\"javascript:alert(1)\">" +
-            "<meta property=\"og:image\" content=\"http://example.com/image.jpg\">"
+            "<meta property=\"og:image\" content=\"data:image/png;base64,abc\">"
 
         val metadata = PageMetadataParser.parse(html, "https://example.com/page")
 
         assertNull(metadata.imageUrl)
+    }
+
+    @Test
+    fun supportsHttpPagesAndImages() {
+        val html = "<meta property=\"og:image\" content=\"http://example.com/image.jpg\">"
+
+        val metadata = PageMetadataParser.parse(html, "http://example.com/page")
+
+        assertEquals("http://example.com/image.jpg", metadata.imageUrl)
     }
 }
