@@ -230,7 +230,7 @@ jobs:
             echo "- [CI run and linked-apk artifact]($RUN_URL)"
             echo "- Download with: \`gh run download $RUN_ID -n linked-apk\`"
             echo
-            echo "The APK targets Android 15 and earlier, with minSdk 26. PR builds use an ephemeral signing key when repository signing secrets are unavailable. Configure stable signing secrets before publishing a public release."
+            echo "The APK targets API 36 and supports Android 8.0 and later (minSdk 26). PR builds use an ephemeral signing key when repository signing secrets are unavailable. Configure stable signing secrets before publishing a public release."
           } > /tmp/linked-pr-report.md
           gh api -X PUT "repos/${{ github.repository }}/pulls/$PR_NUMBER/artifacts/linked-verification" \
             -H "X-GitHub-Api-Version: 2026-03-10" \

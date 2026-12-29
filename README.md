@@ -19,7 +19,7 @@ Links stay in app-private storage. linked has no account, analytics, or backup t
 
 ## Build
 
-Requires JDK 25 and Android SDK platform 37.2. The app still targets Android 15 and earlier, with minSdk 26.
+Requires JDK 25 and Android SDK platform 37.2. The app targets API 36 and supports Android 8.0 and later (minSdk 26).
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:lintRelease
