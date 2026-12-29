@@ -65,7 +65,7 @@ fun LinkedTopBar(
                     .padding(horizontal = LinkedDesign.space12),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LinkedMark(background = colors.onBackground, foreground = colors.background)
+                LinkedMark()
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -96,7 +96,7 @@ fun LinkedTopBar(
                     IconButton(onClick = onAddClick) {
                         AppIcon(
                             kind = AppIconKind.ADD,
-                            tint = colors.onBackground,
+                            tint = colors.primary,
                             size = 22.dp,
                             contentDescription = "Add link"
                         )
@@ -315,7 +315,7 @@ private fun LinkCard(
                 }
                 AppIcon(
                     AppIconKind.OPEN,
-                    tint = colors.onSurfaceVariant,
+                    tint = colors.primary,
                     size = 18.dp,
                     contentDescription = "Open link"
                 )

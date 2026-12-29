@@ -1,24 +1,22 @@
 package com.fynks.linked.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.fynks.linked.R
 
 /** A small set of line icons avoids shipping the extended icon library. */
 enum class AppIconKind {
@@ -30,8 +28,7 @@ enum class AppIconKind {
     DELETE,
     EXPORT,
     OPEN,
-    CHECK,
-    LINK
+    CHECK
 }
 
 @Composable
@@ -118,29 +115,16 @@ fun AppIcon(
                 pathStroke(listOf(p(0.24f, 0.42f), p(0.24f, 0.76f), p(0.58f, 0.76f)))
             }
             AppIconKind.CHECK -> pathStroke(listOf(p(0.2f, 0.54f), p(0.42f, 0.76f), p(0.8f, 0.28f)))
-            AppIconKind.LINK -> {
-                pathStroke(listOf(p(0.18f, 0.62f), p(0.3f, 0.5f), p(0.42f, 0.62f)))
-                pathStroke(listOf(p(0.42f, 0.62f), p(0.58f, 0.46f), p(0.7f, 0.58f)))
-                pathStroke(listOf(p(0.7f, 0.58f), p(0.82f, 0.46f)))
-                line(p(0.36f, 0.64f), p(0.64f, 0.36f))
-            }
         }
     }
 }
 
+/** The same paper, navy, and gold badge used by the launcher and splash screen. */
 @Composable
-fun LinkedMark(
-    background: Color,
-    foreground: Color,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .size(32.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(background),
-        contentAlignment = Alignment.Center
-    ) {
-        AppIcon(AppIconKind.LINK, tint = foreground, size = 21.dp)
-    }
+fun LinkedMark(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(R.drawable.ic_linked_mark),
+        contentDescription = null,
+        modifier = modifier.size(32.dp)
+    )
 }

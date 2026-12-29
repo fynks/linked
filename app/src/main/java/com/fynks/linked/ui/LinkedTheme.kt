@@ -45,6 +45,13 @@ private val Secondary = Color(0xFF686861)
 private val Outline = Color(0xFFE1E1DA)
 private val Error = Color(0xFFB3261E)
 
+// Brand colors match the refined launcher, splash, and toolbar badge.
+private val BrandNavy = Color(0xFF123B63)
+private val BrandAmber = Color(0xFFF2B544)
+private val BrandAmberDark = Color(0xFF9A5B00)
+private val BrandNavyContainer = Color(0xFFE8EEF6)
+private val BrandAmberContainer = Color(0xFFFFF0D2)
+
 private val DarkPaper = Color(0xFF121212)
 private val DarkInk = Color(0xFFF0F0EA)
 private val DarkSurface = Color(0xFF1C1C1A)
@@ -108,14 +115,14 @@ private val LinkedShapes = Shapes(
 )
 
 private val LightColors = lightColorScheme(
-    primary = Ink,
+    primary = BrandNavy,
     onPrimary = Paper,
-    primaryContainer = SurfaceVariant,
-    onPrimaryContainer = Ink,
-    secondary = Secondary,
+    primaryContainer = BrandNavyContainer,
+    onPrimaryContainer = BrandNavy,
+    secondary = BrandAmberDark,
     onSecondary = Color.White,
-    secondaryContainer = SurfaceVariant,
-    onSecondaryContainer = Ink,
+    secondaryContainer = BrandAmberContainer,
+    onSecondaryContainer = Color(0xFF3D2A00),
     background = Paper,
     onBackground = Ink,
     surface = Surface,
@@ -132,14 +139,14 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = DarkInk,
+    primary = BrandAmber,
     onPrimary = DarkPaper,
-    primaryContainer = DarkSurfaceVariant,
-    onPrimaryContainer = DarkInk,
-    secondary = DarkSecondary,
+    primaryContainer = Color(0xFF3B2B0D),
+    onPrimaryContainer = BrandAmber,
+    secondary = BrandAmber,
     onSecondary = DarkPaper,
-    secondaryContainer = DarkSurfaceVariant,
-    onSecondaryContainer = DarkInk,
+    secondaryContainer = Color(0xFF3B2B0D),
+    onSecondaryContainer = BrandAmber,
     background = DarkPaper,
     onBackground = DarkInk,
     surface = DarkSurface,

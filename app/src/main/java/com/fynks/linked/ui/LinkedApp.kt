@@ -163,7 +163,7 @@ private fun LinkedBottomBar(
                     AppIcon(
                         AppIconKind.LIST,
                         tint = if (selected == LinkedScreen.LINKS) {
-                            colors.onBackground
+                            colors.primary
                         } else {
                             colors.onSurfaceVariant
                         },
@@ -172,9 +172,9 @@ private fun LinkedBottomBar(
                 },
                 label = { Text("Links") },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = colors.onBackground,
-                    selectedTextColor = colors.onBackground,
-                    indicatorColor = colors.surfaceVariant,
+                    selectedIconColor = colors.primary,
+                    selectedTextColor = colors.primary,
+                    indicatorColor = colors.primaryContainer,
                     unselectedIconColor = colors.onSurfaceVariant,
                     unselectedTextColor = colors.onSurfaceVariant
                 )
@@ -186,7 +186,7 @@ private fun LinkedBottomBar(
                     AppIcon(
                         AppIconKind.TOOLS,
                         tint = if (selected == LinkedScreen.TOOLS) {
-                            colors.onBackground
+                            colors.primary
                         } else {
                             colors.onSurfaceVariant
                         },
@@ -195,9 +195,9 @@ private fun LinkedBottomBar(
                 },
                 label = { Text("Tools") },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = colors.onBackground,
-                    selectedTextColor = colors.onBackground,
-                    indicatorColor = colors.surfaceVariant,
+                    selectedIconColor = colors.primary,
+                    selectedTextColor = colors.primary,
+                    indicatorColor = colors.primaryContainer,
                     unselectedIconColor = colors.onSurfaceVariant,
                     unselectedTextColor = colors.onSurfaceVariant
                 )

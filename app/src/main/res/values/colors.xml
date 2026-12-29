@@ -2,4 +2,7 @@
 <resources>
     <color name="paper">#FAFAF7</color>
     <color name="icon_bg">#FAFAF7</color>
+    <color name="brand_navy">#123B63</color>
+    <color name="brand_amber">#F2B544</color>
+    <color name="brand_amber_dark">#9A5B00</color>
 </resources>
