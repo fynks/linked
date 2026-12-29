@@ -13,3 +13,6 @@
 keystore.properties
 *.keystore.b64
 *.b64.txt
+
+__pycache__/
+*.pyc

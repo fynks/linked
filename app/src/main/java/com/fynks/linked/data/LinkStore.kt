@@ -1,5 +1,6 @@
 package com.fynks.linked.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.fynks.linked.core.LinkCanonicalizer
 import com.fynks.linked.core.LinkDraft
@@ -14,6 +15,7 @@ import java.util.UUID
  * linked has no account, database migrations or background sync to maintain.
  * All public methods are synchronized and called from the IO dispatcher.
  */
+@SuppressLint("ApplySharedPref")
 class LinkStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 

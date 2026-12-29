@@ -124,7 +124,7 @@ fun LinkSearchField(
             AppIcon(AppIconKind.SEARCH, tint = colors.onSurfaceVariant, size = 20.dp)
         },
         trailingIcon = {
-            IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                 AppIcon(
                     AppIconKind.CLOSE,
                     tint = colors.onSurfaceVariant,
