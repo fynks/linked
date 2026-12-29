@@ -119,8 +119,13 @@ jobs:
           mkdir -p app/build/reports
           cp /tmp/linked-gradle-build.log app/build/reports/gradle-build.log || true
           if [ "$status" -ne 0 ]; then
-            grep -E "^e: |: Error:" /tmp/linked-gradle-build.log | head -n 20 || true
-            awk '/What went wrong/{show=1} show{print; if(++n>16) exit}' /tmp/linked-gradle-build.log || true
+            {
+              grep -E "^e: |error:|FAILURE:|What went wrong|Execution failed|Caused by:|Could not |Unresolved reference|Cannot find symbol|Lint found errors" /tmp/linked-gradle-build.log | head -n 40 || true
+              awk '/What went wrong/{show=1} show{print; if(++n>16) exit}' /tmp/linked-gradle-build.log || true
+            } | while IFS= read -r line; do
+              clean=$(printf '%s' "$line" | sed -e 's/%/%25/g' -e 's/\r//g' | cut -c1-500)
+              echo "::error::$clean"
+            done
             exit "$status"
           fi
 
