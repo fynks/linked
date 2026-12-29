@@ -1,6 +1,9 @@
 package com.fynks.linked.ui
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -39,6 +42,7 @@ data class LinkedUiState(
     val query: String = "",
     val addDialogVisible: Boolean = false,
     val deleteDialogVisible: Boolean = false,
+    val linkPendingDeletion: SavedLink? = null,
     val exportInProgress: Boolean = false
 ) {
     val visibleLinks: List<SavedLink>
@@ -149,12 +153,29 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun requestDeleteLink(link: SavedLink) {
+        _uiState.update { it.copy(linkPendingDeletion = link) }
+    }
+
+    fun dismissDeleteLink() {
+        _uiState.update { it.copy(linkPendingDeletion = null) }
+    }
+
     fun removeLink(id: String) {
         viewModelScope.launch {
             mutex.withLock {
                 val removed = withContext(Dispatchers.IO) { store.remove(id) }
                 val links = withContext(Dispatchers.IO) { store.all() }
-                _uiState.update { it.copy(links = links) }
+                _uiState.update {
+                    it.copy(
+                        links = links,
+                        linkPendingDeletion = if (it.linkPendingDeletion?.id == id) {
+                            null
+                        } else {
+                            it.linkPendingDeletion
+                        }
+                    )
+                }
                 _messages.emit(if (removed) "Link removed" else "Could not remove link")
             }
         }
@@ -169,6 +190,7 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         links = links,
                         deleteDialogVisible = false,
+                        linkPendingDeletion = null,
                         query = "",
                         searchVisible = false
                     )
@@ -176,6 +198,24 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
                 _messages.emit(if (cleared) "All links deleted" else "Could not delete links")
             }
         }
+    }
+
+    fun copyAllLinks() {
+        val links = _uiState.value.links
+        if (links.isEmpty()) {
+            showMessage("No links to copy")
+            return
+        }
+        val clipboard = getApplication<Application>()
+            .getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        if (clipboard == null) {
+            showMessage("Clipboard unavailable")
+            return
+        }
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText("Saved links", HtmlExporter.urls(links))
+        )
+        showMessage("All links copied")
     }
 
     fun exportTo(uri: Uri) {
@@ -210,7 +250,8 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 screen = screen,
                 searchVisible = false,
-                query = ""
+                query = "",
+                linkPendingDeletion = null
             )
         }
     }

@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Metadata and preview images are fetched for links the user chooses to save. -->
+    <!-- Page metadata is fetched for links the user chooses to save. Images are never downloaded. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Links are opened by the system browser. -->

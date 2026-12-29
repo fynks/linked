@@ -86,6 +86,7 @@ fun LinkedApp(viewModel: LinkedViewModel) {
                     LinkedScreen.LINKS -> LinksScreen(
                         state = state,
                         onOpenLink = openLink,
+                        onDeleteLink = viewModel::requestDeleteLink,
                         onSearchVisible = viewModel::setSearchVisible,
                         onQueryChange = viewModel::setQuery,
                         onAddClick = { viewModel.setAddDialogVisible(true) }
@@ -93,6 +94,7 @@ fun LinkedApp(viewModel: LinkedViewModel) {
                     LinkedScreen.TOOLS -> ToolsScreen(
                         state = state,
                         onExport = { exportLauncher.launch(HtmlExporter.fileName()) },
+                        onCopy = viewModel::copyAllLinks,
                         onDelete = { viewModel.setDeleteDialogVisible(true) }
                     )
                 }
@@ -109,6 +111,13 @@ fun LinkedApp(viewModel: LinkedViewModel) {
             DeleteAllDialog(
                 onDismiss = { viewModel.setDeleteDialogVisible(false) },
                 onConfirm = viewModel::deleteAll
+            )
+        }
+        state.linkPendingDeletion?.let { link ->
+            DeleteLinkDialog(
+                link = link,
+                onDismiss = viewModel::dismissDeleteLink,
+                onConfirm = { viewModel.removeLink(link.id) }
             )
         }
     }
@@ -237,6 +246,46 @@ private fun AddLinkDialog(
                 }
             ) {
                 Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun DeleteLinkDialog(
+    link: SavedLink,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete this link?") },
+        text = {
+            Column {
+                Text(link.title, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = link.url,
+                    modifier = Modifier.padding(top = LinkedDesign.space8),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
+                Text(
+                    text = "This removes the link from this device.",
+                    modifier = Modifier.padding(top = LinkedDesign.space12),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Delete", color = colors.error)
             }
         },
         dismissButton = {

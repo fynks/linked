@@ -47,7 +47,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
-          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
+          # Restore caches for PRs without accepting untrusted cache writes.
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Install Android SDK packages
         run: |

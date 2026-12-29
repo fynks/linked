@@ -1,7 +1,7 @@
 package com.fynks.linked.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,19 +25,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.painter.ColorPainter
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fynks.linked.core.SavedLink
-import coil3.compose.AsyncImage
 import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -129,13 +126,27 @@ fun LinkSearchField(
             AppIcon(AppIconKind.SEARCH, tint = colors.onSurfaceVariant, size = 20.dp)
         },
         trailingIcon = {
-            IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                AppIcon(
-                    AppIconKind.CLOSE,
-                    tint = colors.onSurfaceVariant,
-                    size = 19.dp,
-                    contentDescription = "Close search"
-                )
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    AppIcon(
+                        AppIconKind.CLOSE,
+                        tint = colors.onSurfaceVariant,
+                        size = 19.dp,
+                        contentDescription = "Clear search"
+                    )
+                }
+            } else {
+                IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                    AppIcon(
+                        AppIconKind.CLOSE,
+                        tint = colors.onSurfaceVariant,
+                        size = 19.dp,
+                        contentDescription = "Close search"
+                    )
+                }
             }
         },
         singleLine = true,
@@ -157,6 +168,7 @@ fun LinkSearchField(
 fun LinksScreen(
     state: LinkedUiState,
     onOpenLink: (SavedLink) -> Unit,
+    onDeleteLink: (SavedLink) -> Unit,
     onSearchVisible: (Boolean) -> Unit,
     onQueryChange: (String) -> Unit,
     onAddClick: () -> Unit,
@@ -178,7 +190,18 @@ fun LinksScreen(
                 onClose = { onSearchVisible(false) }
             )
         }
-        val visibleLinks = state.visibleLinks
+        if (state.links.isNotEmpty()) {
+            Text(
+                text = "Tap to open. Long press to delete.",
+                modifier = Modifier.padding(
+                    horizontal = LinkedDesign.screenPadding,
+                    top = LinkedDesign.space4
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        val visibleLinks = remember(state.links, state.query) { state.visibleLinks }
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
@@ -201,7 +224,11 @@ fun LinksScreen(
                 }
             } else {
                 items(visibleLinks, key = { it.id }) { link ->
-                    LinkCard(link = link, onOpen = { onOpenLink(link) })
+                    LinkCard(
+                        link = link,
+                        onOpen = { onOpenLink(link) },
+                        onDelete = { onDeleteLink(link) }
+                    )
                 }
             }
         }
@@ -248,92 +275,83 @@ private fun NoSearchResults() {
 }
 
 @Composable
-private fun LinkCard(link: SavedLink, onOpen: () -> Unit) {
+private fun LinkCard(
+    link: SavedLink,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit
+) {
     val colors = MaterialTheme.colorScheme
-    val site = link.siteName.ifBlank { domainFromUrl(link.url) }
+    val site = remember(link.siteName, link.url) {
+        link.siteName.ifBlank { domainFromUrl(link.url) }
+    }
+    val date = remember(link.createdAt) { formatLinkDate(link.createdAt) }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen),
+            .combinedClickable(
+                onClickLabel = "Open link",
+                onLongClickLabel = "Delete link",
+                onClick = onOpen,
+                onLongClick = onDelete
+            ),
         shape = LinkedDesign.cardShape,
         color = colors.surface,
         border = BorderStroke(1.dp, colors.outline),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
-        Row(
-            modifier = Modifier.padding(LinkedDesign.cardPadding),
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (site.isNotEmpty()) {
-                        Text(
-                            text = site,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                    AppIcon(
-                        AppIconKind.OPEN,
-                        tint = colors.onSurfaceVariant,
-                        size = 18.dp,
-                        contentDescription = "Open link"
+        Column(modifier = Modifier.padding(LinkedDesign.cardPadding)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (site.isNotEmpty()) {
+                    Text(
+                        text = site,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
+                AppIcon(
+                    AppIconKind.OPEN,
+                    tint = colors.onSurfaceVariant,
+                    size = 18.dp,
+                    contentDescription = "Open link"
+                )
+            }
+            Text(
+                text = link.title,
+                modifier = Modifier.padding(top = LinkedDesign.space4),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (link.description.isNotBlank()) {
                 Text(
-                    text = link.title,
+                    text = link.description,
                     modifier = Modifier.padding(top = LinkedDesign.space4),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (link.description.isNotBlank()) {
-                    Text(
-                        text = link.description,
-                        modifier = Modifier.padding(top = LinkedDesign.space4),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Text(
-                    text = link.url,
-                    modifier = Modifier.padding(top = LinkedDesign.space8),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                val date = formatLinkDate(link.createdAt)
-                if (date.isNotEmpty()) {
-                    Text(
-                        text = date,
-                        modifier = Modifier.padding(top = LinkedDesign.space12),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant
-                    )
-                }
             }
-            val imageUrl = link.imageUrl
-            if (imageUrl != null) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(start = LinkedDesign.space12)
-                        .size(LinkedDesign.previewSize)
-                        .clip(LinkedDesign.controlShape)
-                        .background(colors.surfaceVariant),
-                    contentScale = ContentScale.Crop,
-                    placeholder = ColorPainter(colors.surfaceVariant),
-                    error = ColorPainter(colors.surfaceVariant)
+            Text(
+                text = link.url,
+                modifier = Modifier.padding(top = LinkedDesign.space8),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (date.isNotEmpty()) {
+                Text(
+                    text = date,
+                    modifier = Modifier.padding(top = LinkedDesign.space12),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant
                 )
             }
         }
@@ -360,6 +378,7 @@ private fun formatLinkDate(millis: Long): String {
 fun ToolsScreen(
     state: LinkedUiState,
     onExport: () -> Unit,
+    onCopy: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -415,6 +434,18 @@ fun ToolsScreen(
                             },
                             enabled = state.links.isNotEmpty() && !state.exportInProgress,
                             onClick = onExport
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 56.dp),
+                            color = colors.outline,
+                            thickness = 1.dp
+                        )
+                        ToolActionRow(
+                            icon = AppIconKind.LINK,
+                            title = "Copy all links",
+                            subtitle = "Copy URLs, one per line",
+                            enabled = state.links.isNotEmpty(),
+                            onClick = onCopy
                         )
                         HorizontalDivider(
                             modifier = Modifier.padding(start = 56.dp),
@@ -480,7 +511,7 @@ private fun ToolActionRow(
             )
             Text(
                 text = subtitle,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = LinkedDesign.space4),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )

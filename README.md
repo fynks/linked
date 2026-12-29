@@ -9,12 +9,14 @@ A small Android link saver for one person. Share an HTTP or HTTPS link to linked
 - Search by title, description, site, or URL.
 - Add a link manually with an optional title.
 - Open a saved link in the system browser.
-- Fetch Open Graph titles, descriptions, site names, and preview images in the background.
-- Export every link as a self-contained HTML file through Android's file picker.
+- Fetch Open Graph titles, descriptions, site names, and image URLs in the background without downloading images.
+- Export every link as a self-contained HTML file with a copyable URL list through Android's file picker.
+- Tap a link to open it, or long press to delete it after confirmation.
+- Copy all saved URLs from Tools, one per line.
 - Delete all links after a confirmation.
 - Light and dark themes, edge-to-edge layout, and Android 15 support.
 
-Links stay in app-private storage. linked has no account, analytics, or backup transfer. It fetches public page metadata and preview images for links you choose to save, over HTTP or HTTPS.
+Links stay in app-private storage. linked has no account, analytics, or backup transfer. It fetches public page metadata for links you choose to save, over HTTP or HTTPS, but never downloads preview images.
 
 ## Build
 
@@ -29,7 +31,7 @@ The release build is unsigned when no signing configuration is supplied. For a l
 
 ## CI and releases
 
-`.github/workflows/build.yml` runs unit tests and Android lint, builds release APK and AAB files, checks ZIP alignment and the APK signature, and uploads the artifacts. Same-repository pull request builds also publish a `linked-verification` report to the PR Artifacts tab with a link to the `linked-apk` artifact. Pull request builds use an ephemeral signing key when no repository secrets are available, so the APK can be installed for testing. That key changes between runs.
+`.github/workflows/build.yml` runs unit tests and Android lint, builds release APK and AAB files, checks ZIP alignment and the APK signature, and uploads the artifacts. Gradle build caching and configuration caching are enabled, and pull request jobs restore caches read-only. Same-repository pull request builds also publish a `linked-verification` report to the PR Artifacts tab with a link to the `linked-apk` artifact. Pull request builds use an ephemeral signing key when no repository secrets are available, so the APK can be installed for testing. That key changes between runs.
 
 Published releases require stable signing secrets:
 
@@ -44,4 +46,4 @@ A tag named `v1.2.3` becomes version `1.2.3`. Manual releases can be started fro
 
 ## Design notes
 
-The UI uses one spacing scale, one set of card and control shapes, hairline borders, and system fonts. The two screens are Links and Tools. Search stays on the library screen. Export uses the system document picker, so no storage permission is needed.
+The UI uses one spacing scale, one set of card and control shapes, hairline borders, and system fonts. The two screens are Links and Tools. Search stays on the library screen. Tap a card to open it and long press to delete it. Export uses the system document picker, so no storage permission is needed. The exported page includes a readonly URL textarea and an inline copy button, with no external resources.

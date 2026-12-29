@@ -1,6 +1,6 @@
 package com.fynks.linked.core
 
-/** Metadata read from a saved page. Empty values mean the page did not provide them. */
+/** Metadata read from a saved page. imageUrl is metadata only and is never downloaded. */
 data class LinkMetadata(
     val title: String? = null,
     val description: String? = null,
