@@ -55,7 +55,7 @@ fun LinkedApp(viewModel: LinkedViewModel) {
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
             val result = snackbarHostState.showSnackbar(
-                text = message.text,
+                message = message.text,
                 actionLabel = message.actionLabel,
                 duration = if (message.actionLabel == null) {
                     SnackbarDuration.Short
