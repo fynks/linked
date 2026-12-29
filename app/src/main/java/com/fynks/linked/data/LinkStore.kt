@@ -14,19 +14,21 @@ import java.util.UUID
 /**
  * Small on-device store. The list is intentionally kept in SharedPreferences:
  * linked has no account, database migrations or background sync to maintain.
+ * The parsed list is cached in memory because one ViewModel owns this store.
  * All public methods are synchronized and called from the IO dispatcher.
  */
 @SuppressLint("ApplySharedPref")
 class LinkStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private var cachedLinks: List<SavedLink>? = null
 
     @Synchronized
-    fun all(): List<SavedLink> = readLinks()
+    fun all(): List<SavedLink> = cachedLinks ?: readLinks().also { cachedLinks = it }
 
     @Synchronized
     fun add(draft: LinkDraft): SaveResult {
         val canonical = LinkCanonicalizer.normalize(draft.url) ?: return SaveResult.INVALID
-        val current = readLinks()
+        val current = all()
         if (current.any { it.canonicalUrl == canonical }) return SaveResult.DUPLICATE
 
         val title = draft.title.trim().ifBlank { LinkCanonicalizer.titleFor(draft.url) }.take(120)
@@ -43,7 +45,7 @@ class LinkStore(context: Context) {
     /** Saves metadata only if the link still exists. Existing custom titles are preserved. */
     @Synchronized
     fun updateMetadata(id: String, metadata: LinkMetadata): Boolean {
-        val current = readLinks()
+        val current = all()
         val index = current.indexOfFirst { it.id == id }
         if (index < 0) return false
 
@@ -66,13 +68,25 @@ class LinkStore(context: Context) {
 
     @Synchronized
     fun remove(id: String): Boolean {
-        val current = readLinks()
+        val current = all()
         val updated = current.filterNot { it.id == id }
         return if (updated.size == current.size) true else writeLinks(updated)
     }
 
+    /** Restores a recently deleted link without replacing a newer duplicate. */
     @Synchronized
-    fun clear(): Boolean = prefs.edit().remove(KEY_LINKS).commit()
+    fun restore(link: SavedLink): Boolean {
+        val current = all()
+        if (current.any { it.id == link.id || it.canonicalUrl == link.canonicalUrl }) return false
+        return writeLinks(listOf(link) + current)
+    }
+
+    @Synchronized
+    fun clear(): Boolean {
+        val cleared = prefs.edit().remove(KEY_LINKS).commit()
+        if (cleared) cachedLinks = emptyList()
+        return cleared
+    }
 
     private fun readLinks(): List<SavedLink> {
         val raw = prefs.getString(KEY_LINKS, null) ?: return emptyList()
@@ -103,8 +117,9 @@ class LinkStore(context: Context) {
     }
 
     private fun writeLinks(links: List<SavedLink>): Boolean {
+        val ordered = links.sortedByDescending { it.createdAt }
         val array = JSONArray()
-        links.forEach { link ->
+        ordered.forEach { link ->
             array.put(
                 JSONObject()
                     .put("id", link.id)
@@ -118,7 +133,9 @@ class LinkStore(context: Context) {
                     .put("metadataFetched", link.metadataFetchedAt)
             )
         }
-        return prefs.edit().putString(KEY_LINKS, array.toString()).commit()
+        val written = prefs.edit().putString(KEY_LINKS, array.toString()).commit()
+        if (written) cachedLinks = ordered
+        return written
     }
 
     private companion object {

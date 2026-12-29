@@ -61,15 +61,15 @@ fun LinkedTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .height(64.dp)
-                    .padding(horizontal = 12.dp),
+                    .height(LinkedDesign.topBarHeight)
+                    .padding(horizontal = LinkedDesign.space12),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LinkedMark(background = colors.onBackground, foreground = colors.background)
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 10.dp, end = 8.dp)
+                        .padding(start = LinkedDesign.space12, end = LinkedDesign.space8)
                 ) {
                     Text(
                         text = title,
@@ -239,7 +239,7 @@ private fun EmptyLibrary(onAddClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 48.dp, bottom = 24.dp),
+            .padding(top = LinkedDesign.emptyStateTop, bottom = LinkedDesign.space24),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("No saved links", style = MaterialTheme.typography.titleMedium)
@@ -260,7 +260,7 @@ private fun NoSearchResults() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 48.dp),
+            .padding(top = LinkedDesign.emptyStateTop),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("No matching links", style = MaterialTheme.typography.titleMedium)
@@ -377,7 +377,6 @@ private fun formatLinkDate(millis: Long): String {
 fun ToolsScreen(
     state: LinkedUiState,
     onExport: () -> Unit,
-    onCopy: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -435,19 +434,7 @@ fun ToolsScreen(
                             onClick = onExport
                         )
                         HorizontalDivider(
-                            modifier = Modifier.padding(start = 56.dp),
-                            color = colors.outline,
-                            thickness = 1.dp
-                        )
-                        ToolActionRow(
-                            icon = AppIconKind.LINK,
-                            title = "Copy all links",
-                            subtitle = "Copy URLs, one per line",
-                            enabled = state.links.isNotEmpty(),
-                            onClick = onCopy
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 56.dp),
+                            modifier = Modifier.padding(start = LinkedDesign.actionDividerInset),
                             color = colors.outline,
                             thickness = 1.dp
                         )

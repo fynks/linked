@@ -1,9 +1,6 @@
 package com.fynks.linked.ui
 
 import android.app.Application
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -34,6 +31,13 @@ enum class LinkedScreen {
     LINKS,
     TOOLS
 }
+
+/** A snackbar message with an optional one-shot action. */
+data class LinkedMessage(
+    val text: String,
+    val actionLabel: String? = null,
+    val action: (() -> Unit)? = null
+)
 
 data class LinkedUiState(
     val links: List<SavedLink> = emptyList(),
@@ -68,8 +72,8 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(LinkedUiState())
     val uiState: StateFlow<LinkedUiState> = _uiState.asStateFlow()
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    private val _messages = MutableSharedFlow<LinkedMessage>(extraBufferCapacity = 4)
+    val messages: SharedFlow<LinkedMessage> = _messages.asSharedFlow()
 
     init {
         viewModelScope.launch {
@@ -111,12 +115,14 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 _messages.emit(
-                    when (result) {
-                        SaveResult.SAVED -> "Link saved"
-                        SaveResult.DUPLICATE -> "Already saved"
-                        SaveResult.INVALID -> "Enter a valid http or https link"
-                        SaveResult.ERROR -> "Could not save link"
-                    }
+                    LinkedMessage(
+                        when (result) {
+                            SaveResult.SAVED -> "Link saved"
+                            SaveResult.DUPLICATE -> "Already saved"
+                            SaveResult.INVALID -> "Enter a valid http or https link"
+                            SaveResult.ERROR -> "Could not save link"
+                        }
+                    )
                 )
                 if (result == SaveResult.SAVED && draft != null) {
                     val canonical = LinkCanonicalizer.normalize(draft.url)
@@ -164,6 +170,7 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
     fun removeLink(id: String) {
         viewModelScope.launch {
             mutex.withLock {
+                val linkToRestore = _uiState.value.links.firstOrNull { it.id == id }
                 val removed = withContext(Dispatchers.IO) { store.remove(id) }
                 val links = withContext(Dispatchers.IO) { store.all() }
                 _uiState.update {
@@ -176,7 +183,33 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     )
                 }
-                _messages.emit(if (removed) "Link removed" else "Could not remove link")
+                if (removed && linkToRestore != null) {
+                    val restoredLink = linkToRestore
+                    _messages.emit(
+                        LinkedMessage(
+                            text = "Link removed",
+                            actionLabel = "Undo",
+                            action = { undoRemove(restoredLink) }
+                        )
+                    )
+                } else {
+                    _messages.emit(
+                        LinkedMessage(if (removed) "Link removed" else "Could not remove link")
+                    )
+                }
+            }
+        }
+    }
+
+    fun undoRemove(link: SavedLink) {
+        viewModelScope.launch {
+            mutex.withLock {
+                val restored = withContext(Dispatchers.IO) { store.restore(link) }
+                val links = withContext(Dispatchers.IO) { store.all() }
+                _uiState.update { it.copy(links = links) }
+                _messages.emit(
+                    LinkedMessage(if (restored) "Link restored" else "Could not restore link")
+                )
             }
         }
     }
@@ -195,27 +228,11 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
                         searchVisible = false
                     )
                 }
-                _messages.emit(if (cleared) "All links deleted" else "Could not delete links")
+                _messages.emit(
+                    LinkedMessage(if (cleared) "All links deleted" else "Could not delete links")
+                )
             }
         }
-    }
-
-    fun copyAllLinks() {
-        val links = _uiState.value.links
-        if (links.isEmpty()) {
-            showMessage("No links to copy")
-            return
-        }
-        val clipboard = getApplication<Application>()
-            .getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        if (clipboard == null) {
-            showMessage("Clipboard unavailable")
-            return
-        }
-        clipboard.setPrimaryClip(
-            ClipData.newPlainText("Saved links", HtmlExporter.urls(links))
-        )
-        showMessage("All links copied")
     }
 
     fun exportTo(uri: Uri) {
@@ -231,9 +248,9 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
                             ?: error("No output stream")
                         output.use { it.write(html.toByteArray(Charsets.UTF_8)) }
                     }
-                    _messages.emit("HTML exported")
+                    _messages.emit(LinkedMessage("HTML exported"))
                 } catch (_: Exception) {
-                    _messages.emit("Could not export links")
+                    _messages.emit(LinkedMessage("Could not export links"))
                 } finally {
                     _uiState.update { it.copy(exportInProgress = false) }
                 }
@@ -242,7 +259,7 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun showMessage(message: String) {
-        viewModelScope.launch { _messages.emit(message) }
+        viewModelScope.launch { _messages.emit(LinkedMessage(message)) }
     }
 
     fun setScreen(screen: LinkedScreen) {

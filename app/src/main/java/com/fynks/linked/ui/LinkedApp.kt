@@ -2,6 +2,7 @@ package com.fynks.linked.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -18,8 +20,10 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,7 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.fynks.linked.core.HtmlExporter
@@ -47,7 +54,16 @@ fun LinkedApp(viewModel: LinkedViewModel) {
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
-            snackbarHostState.showSnackbar(message)
+            val result = snackbarHostState.showSnackbar(
+                text = message.text,
+                actionLabel = message.actionLabel,
+                duration = if (message.actionLabel == null) {
+                    SnackbarDuration.Short
+                } else {
+                    SnackbarDuration.Long
+                }
+            )
+            if (result == SnackbarResult.ActionPerformed) message.action?.invoke()
         }
     }
 
@@ -66,6 +82,12 @@ fun LinkedApp(viewModel: LinkedViewModel) {
     }
 
     LinkedTheme {
+        BackHandler(
+            enabled = state.searchVisible && !state.addDialogVisible &&
+                !state.deleteDialogVisible && state.linkPendingDeletion == null
+        ) {
+            viewModel.setSearchVisible(false)
+        }
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
@@ -94,7 +116,6 @@ fun LinkedApp(viewModel: LinkedViewModel) {
                     LinkedScreen.TOOLS -> ToolsScreen(
                         state = state,
                         onExport = { exportLauncher.launch(HtmlExporter.fileName()) },
-                        onCopy = viewModel::copyAllLinks,
                         onDelete = { viewModel.setDeleteDialogVisible(true) }
                     )
                 }
@@ -194,6 +215,14 @@ private fun AddLinkDialog(
     var title by rememberSaveable { mutableStateOf("") }
     var showError by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
+    val titleFocus = remember { FocusRequester() }
+    val saveLink = {
+        if (LinkCanonicalizer.normalize(url) == null) {
+            showError = true
+        } else {
+            onAdd(url, title)
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -212,7 +241,13 @@ private fun AddLinkDialog(
                     singleLine = true,
                     shape = LinkedDesign.controlShape,
                     isError = showError,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { titleFocus.requestFocus() }
+                    )
                 )
                 if (showError) {
                     Text(
@@ -227,24 +262,19 @@ private fun AddLinkDialog(
                     onValueChange = { title = it },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(titleFocus)
                         .padding(top = LinkedDesign.space12),
                     label = { Text("Title") },
                     placeholder = { Text("Optional") },
                     singleLine = true,
-                    shape = LinkedDesign.controlShape
+                    shape = LinkedDesign.controlShape,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { saveLink() })
                 )
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    if (LinkCanonicalizer.normalize(url) == null) {
-                        showError = true
-                    } else {
-                        onAdd(url, title)
-                    }
-                }
-            ) {
+            TextButton(onClick = saveLink) {
                 Text("Save")
             }
         },
