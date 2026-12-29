@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import com.fynks.linked.core.LinkCanonicalizer
 import com.fynks.linked.core.LinkDraft
+import com.fynks.linked.core.LinkMetadata
 import com.fynks.linked.core.SaveResult
 import com.fynks.linked.core.SavedLink
 import org.json.JSONArray
@@ -39,6 +40,30 @@ class LinkStore(context: Context) {
         return if (writeLinks(listOf(saved) + current)) SaveResult.SAVED else SaveResult.ERROR
     }
 
+    /** Saves metadata only if the link still exists. Existing custom titles are preserved. */
+    @Synchronized
+    fun updateMetadata(id: String, metadata: LinkMetadata): Boolean {
+        val current = readLinks()
+        val index = current.indexOfFirst { it.id == id }
+        if (index < 0) return false
+
+        val link = current[index]
+        val fallbackTitle = LinkCanonicalizer.titleFor(link.url)
+        val updated = link.copy(
+            title = if (link.title == fallbackTitle && !metadata.title.isNullOrBlank()) {
+                metadata.title.orEmpty().take(160)
+            } else {
+                link.title
+            },
+            description = metadata.description.orEmpty().take(300),
+            imageUrl = metadata.imageUrl,
+            siteName = metadata.siteName.orEmpty().take(80),
+            metadataFetchedAt = System.currentTimeMillis()
+        )
+        val updatedLinks = current.toMutableList().apply { set(index, updated) }
+        return writeLinks(updatedLinks)
+    }
+
     @Synchronized
     fun remove(id: String): Boolean {
         val current = readLinks()
@@ -65,7 +90,11 @@ class LinkStore(context: Context) {
                     url = url,
                     title = obj.optString("title").ifBlank { LinkCanonicalizer.titleFor(url) },
                     canonicalUrl = canonical,
-                    createdAt = obj.optLong("created", 0L)
+                    createdAt = obj.optLong("created", 0L),
+                    description = obj.optString("description"),
+                    imageUrl = obj.optString("image").takeIf { it.isNotBlank() },
+                    siteName = obj.optString("site"),
+                    metadataFetchedAt = obj.optLong("metadataFetched", 0L)
                 )
             }.sortedByDescending { it.createdAt }
         } catch (_: Exception) {
@@ -83,6 +112,10 @@ class LinkStore(context: Context) {
                     .put("title", link.title)
                     .put("canonical", link.canonicalUrl)
                     .put("created", link.createdAt)
+                    .put("description", link.description)
+                    .put("image", link.imageUrl.orEmpty())
+                    .put("site", link.siteName)
+                    .put("metadataFetched", link.metadataFetchedAt)
             )
         }
         return prefs.edit().putString(KEY_LINKS, array.toString()).commit()

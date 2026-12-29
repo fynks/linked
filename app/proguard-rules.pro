@@ -1,5 +1,7 @@
-# The app uses explicit JSON mapping rather than reflection-based serialization.
-# Keep the activity and model constructors used by Android and Compose.
--keep class com.fynks.linked.MainActivity { *; }
--keep class com.fynks.linked.core.SavedLink { *; }
--keepclassmembers class com.fynks.linked.core.SavedLink { *; }
+# Coil discovers some loaders reflectively; its consumer rules cover common cases.
+# These warnings are for optional network integrations, not required app code.
+-dontwarn okhttp3.**
+-dontwarn okio.**
+
+# Smaller, tidier release artifacts.
+-renamesourcefileattribute SourceFile

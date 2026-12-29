@@ -1,6 +1,7 @@
 package com.fynks.linked.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
@@ -28,12 +28,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fynks.linked.core.SavedLink
+import coil3.compose.AsyncImage
+import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -245,6 +250,7 @@ private fun NoSearchResults() {
 @Composable
 private fun LinkCard(link: SavedLink, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val site = link.siteName.ifBlank { domainFromUrl(link.url) }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -255,42 +261,89 @@ private fun LinkCard(link: SavedLink, onOpen: () -> Unit) {
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
-        Column(modifier = Modifier.padding(LinkedDesign.cardPadding)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(LinkedDesign.cardPadding),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (site.isNotEmpty()) {
+                        Text(
+                            text = site,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                    AppIcon(
+                        AppIconKind.OPEN,
+                        tint = colors.onSurfaceVariant,
+                        size = 18.dp,
+                        contentDescription = "Open link"
+                    )
+                }
                 Text(
                     text = link.title,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.padding(top = 6.dp),
                     style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (link.description.isNotBlank()) {
+                    Text(
+                        text = link.description,
+                        modifier = Modifier.padding(top = 6.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = link.url,
+                    modifier = Modifier.padding(top = LinkedDesign.space8),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.width(LinkedDesign.space8))
-                AppIcon(
-                    AppIconKind.OPEN,
-                    tint = colors.onSurfaceVariant,
-                    size = 19.dp,
-                    contentDescription = "Open link"
-                )
+                val date = formatLinkDate(link.createdAt)
+                if (date.isNotEmpty()) {
+                    Text(
+                        text = date,
+                        modifier = Modifier.padding(top = LinkedDesign.space12),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant
+                    )
+                }
             }
-            Text(
-                text = link.url,
-                modifier = Modifier.padding(top = LinkedDesign.space8),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            val date = formatLinkDate(link.createdAt)
-            if (date.isNotEmpty()) {
-                Text(
-                    text = date,
-                    modifier = Modifier.padding(top = LinkedDesign.space12),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant
+            val imageUrl = link.imageUrl
+            if (imageUrl != null) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(start = LinkedDesign.space12)
+                        .size(96.dp)
+                        .clip(LinkedDesign.controlShape)
+                        .background(colors.surfaceVariant),
+                    contentScale = ContentScale.Crop,
+                    placeholder = ColorPainter(colors.surfaceVariant),
+                    error = ColorPainter(colors.surfaceVariant)
                 )
             }
         }
     }
+}
+
+private fun domainFromUrl(url: String): String = try {
+    URI(url).host?.removePrefix("www.").orEmpty()
+} catch (_: Exception) {
+    ""
 }
 
 private fun formatLinkDate(millis: Long): String {

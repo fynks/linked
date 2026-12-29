@@ -10,7 +10,10 @@ class HtmlExporterTest {
         url = "https://example.com/?a=1&b=2",
         title = "A <safe> title",
         canonicalUrl = "https://example.com/?a=1&b=2",
-        createdAt = 0L
+        createdAt = 0L,
+        description = "A <description>",
+        imageUrl = "https://example.com/image?a=1&b=2",
+        siteName = "Example & Co"
     )
 
     @Test
@@ -21,6 +24,15 @@ class HtmlExporterTest {
         assertTrue(html.contains("A &lt;safe&gt; title"))
         assertFalse(html.contains("<safe>"))
         assertTrue(html.contains("1 link"))
+    }
+
+    @Test
+    fun exportsMetadataWithoutUnsafeMarkup() {
+        val html = HtmlExporter.export(listOf(link), now = 0L)
+        assertTrue(html.contains("src=\"https://example.com/image?a=1&amp;b=2\""))
+        assertTrue(html.contains("A &lt;description&gt;"))
+        assertTrue(html.contains("Example &amp; Co"))
+        assertFalse(html.contains("<description>"))
     }
 
     @Test

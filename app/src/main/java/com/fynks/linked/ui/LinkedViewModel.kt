@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.fynks.linked.core.HtmlExporter
 import com.fynks.linked.core.LinkCanonicalizer
 import com.fynks.linked.core.LinkDraft
+import com.fynks.linked.core.PageMetadataFetcher
 import com.fynks.linked.core.SaveResult
 import com.fynks.linked.core.SavedLink
 import com.fynks.linked.data.LinkStore
@@ -21,7 +22,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 enum class LinkedScreen {
@@ -44,7 +47,9 @@ data class LinkedUiState(
             if (needle.isEmpty()) return links
             return links.filter {
                 it.title.contains(needle, ignoreCase = true) ||
-                    it.url.contains(needle, ignoreCase = true)
+                    it.url.contains(needle, ignoreCase = true) ||
+                    it.description.contains(needle, ignoreCase = true) ||
+                    it.siteName.contains(needle, ignoreCase = true)
             }
         }
 }
@@ -53,6 +58,8 @@ data class LinkedUiState(
 class LinkedViewModel(application: Application) : AndroidViewModel(application) {
     private val store = LinkStore(application)
     private val mutex = Mutex()
+    private val metadataSemaphore = Semaphore(2)
+    private val metadataFetcher: PageMetadataFetcher by lazy { PageMetadataFetcher() }
 
     private val _uiState = MutableStateFlow(LinkedUiState())
     val uiState: StateFlow<LinkedUiState> = _uiState.asStateFlow()
@@ -62,7 +69,14 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         viewModelScope.launch {
-            mutex.withLock { reloadLocked() }
+            val links = mutex.withLock {
+                reloadLocked()
+                _uiState.value.links
+            }
+            // Links saved by older versions also get metadata on the next launch.
+            links.filter { it.metadataFetchedAt == 0L }.forEach { link ->
+                viewModelScope.launch { fetchMetadata(link) }
+            }
         }
     }
 
@@ -85,7 +99,7 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun saveDraft(draft: LinkDraft?, fromShare: Boolean = false) {
         viewModelScope.launch {
-            mutex.withLock {
+            val savedLink = mutex.withLock {
                 val result = withContext(Dispatchers.IO) {
                     if (draft == null) SaveResult.INVALID else store.add(draft)
                 }
@@ -107,6 +121,37 @@ class LinkedViewModel(application: Application) : AndroidViewModel(application) 
                         SaveResult.ERROR -> "Could not save link"
                     }
                 )
+                if (result == SaveResult.SAVED && draft != null) {
+                    val canonical = LinkCanonicalizer.normalize(draft.url)
+                    links.firstOrNull { it.canonicalUrl == canonical }
+                } else {
+                    null
+                }
+            }
+            if (savedLink != null) fetchMetadata(savedLink)
+        }
+    }
+
+    /** Network work stays outside the write mutex. Only two requests run at once. */
+    private suspend fun fetchMetadata(link: SavedLink) {
+        metadataSemaphore.withPermit {
+            val metadata = withContext(Dispatchers.IO) {
+                try {
+                    metadataFetcher.fetch(link.url)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (metadata != null) {
+                mutex.withLock {
+                    val updated = withContext(Dispatchers.IO) {
+                        store.updateMetadata(link.id, metadata)
+                    }
+                    if (updated) {
+                        val links = withContext(Dispatchers.IO) { store.all() }
+                        _uiState.update { it.copy(links = links) }
+                    }
+                }
             }
         }
     }
