@@ -193,10 +193,9 @@ fun LinksScreen(
         if (state.links.isNotEmpty()) {
             Text(
                 text = "Tap to open. Long press to delete.",
-                modifier = Modifier.padding(
-                    horizontal = LinkedDesign.screenPadding,
-                    top = LinkedDesign.space4
-                ),
+                modifier = Modifier
+                    .padding(horizontal = LinkedDesign.screenPadding)
+                    .padding(top = LinkedDesign.space4),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
