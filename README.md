@@ -28,7 +28,7 @@ The release build is unsigned when no signing configuration is supplied. For a l
 
 ## CI and releases
 
-`.github/workflows/build.yml` runs unit tests and Android lint, builds release APK and AAB files, checks ZIP alignment and the APK signature, and uploads the artifacts. Pull request builds use an ephemeral signing key when no repository secrets are available, so the APK can be installed for testing. That key changes between runs.
+`.github/workflows/build.yml` runs unit tests and Android lint, builds release APK and AAB files, checks ZIP alignment and the APK signature, and uploads the artifacts. Same-repository pull request builds also publish a `linked-verification` report to the PR Artifacts tab with a link to the `linked-apk` artifact. Pull request builds use an ephemeral signing key when no repository secrets are available, so the APK can be installed for testing. That key changes between runs.
 
 Published releases require stable signing secrets:
 

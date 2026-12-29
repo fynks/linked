@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -178,6 +179,37 @@ jobs:
           path: dist/*.aab
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish PR verification report
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## linked Android verification"
+            echo
+            echo "Commit: \`$HEAD_SHA\`"
+            echo
+            echo "- Unit tests: passed"
+            echo "- Android lint: passed"
+            echo "- Release APK and AAB: built"
+            echo "- ZIP alignment: passed"
+            echo "- APK signature: passed"
+            echo "- [CI run and linked-apk artifact]($RUN_URL)"
+            echo "- Download with: \`gh run download $RUN_ID -n linked-apk\`"
+            echo
+            echo "The APK targets Android 15 and earlier, with minSdk 26. PR builds use an ephemeral signing key when repository signing secrets are unavailable. Configure stable signing secrets before publishing a public release."
+          } > /tmp/linked-pr-report.md
+          gh api -X PUT "repos/${{ github.repository }}/pulls/$PR_NUMBER/artifacts/linked-verification" \
+            -H "X-GitHub-Api-Version: 2026-03-10" \
+            -f type=generic \
+            -f body="$(cat /tmp/linked-pr-report.md)" \
+            -f commit_oid="$HEAD_SHA"
 
       - name: Upload check reports on failure
         if: failure()
