@@ -46,4 +46,4 @@ A tag named `v1.2.3` becomes version `1.2.3`. Manual releases can be started fro
 
 ## Design notes
 
-The UI uses one spacing scale, one set of card and control shapes, hairline borders, and system fonts. The two screens are Links and Tools. Search stays on the library screen. Tap a card to open it and long press to delete it. Export uses the system document picker, so no storage permission is needed. The exported page includes a readonly URL textarea and an inline copy button, with no external resources.
+The UI uses one spacing scale, one set of card and control shapes, hairline borders, and system fonts. The two screens are Links and Tools. Search stays on the library screen. Tap a card to open it and long press to delete it. Export uses the system document picker, so no storage permission is needed. The exported page includes a readonly URL textarea and an inline copy button, with no external resources. Launcher artwork uses a warm paper background, a navy and amber symbol, 108 dp adaptive layers, and density-specific legacy icons.
